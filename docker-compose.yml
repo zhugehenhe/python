@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # 命令行版本
+  baidu-uploader:
+    build: .
+    container_name: baidu-uploader-cli
+    volumes:
+      # 挂载本地数据目录（要上传的文件放这里）
+      - ./data:/data
+      # 挂载 bypy 配置目录（保存授权信息）
+      - ./bypy_config:/app/bypy_config
+    environment:
+      - BYPY_CONFIG_DIR=/app/bypy_config
+    # 默认显示帮助
+    command: ["--help"]
+  
+  # Web 界面版本
+  baidu-uploader-web:
+    build: .
+    container_name: baidu-uploader-web
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/data
+      - ./bypy_config:/app/bypy_config
+    environment:
+      - BYPY_CONFIG_DIR=/app/bypy_config
+    entrypoint: ["python", "web_app.py"]
+    command: ["--host", "0.0.0.0", "--port", "5000"]
+
+# 使用示例：
+#
+# === 命令行版本 ===
+# 1. 构建镜像：
+#    docker-compose build
+#
+# 2. 首次授权（交互模式）：
+#    docker-compose run --rm baidu-uploader --auth
+#
+# 3. 上传文件：
+#    docker-compose run --rm baidu-uploader -f /data/文件名 -p 密码
+#
+# === Web 界面版本 ===
+# 1. 启动 Web 服务：
+#    docker-compose up baidu-uploader-web
+#
+# 2. 访问浏览器：
+#    http://localhost:5000

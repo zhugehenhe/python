@@ -1,0 +1,74 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  build:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+    
+    - name: Build EXE with PyInstaller
+      run: |
+        pyinstaller --noconfirm --onefile --windowed --name "BaiduUploader" `
+          --add-data "web_app.py;." `
+          --add-data "baidu_uploader.py;." `
+          --hidden-import=flask `
+          --hidden-import=werkzeug `
+          --hidden-import=py7zr `
+          --hidden-import=bypy `
+          --hidden-import=jinja2 `
+          --collect-all flask `
+          --collect-all werkzeug `
+          --collect-all py7zr `
+          main.py
+    
+    - name: Build CLI-only version
+      run: |
+        pyinstaller --noconfirm --onefile --console --name "BaiduUploader-CLI" `
+          --hidden-import=py7zr `
+          --hidden-import=bypy `
+          --collect-all py7zr `
+          baidu_uploader.py
+    
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: BaiduUploader-Windows
+        path: |
+          dist/BaiduUploader.exe
+          dist/BaiduUploader-CLI.exe
+        retention-days: 30
+    
+    - name: Create Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          dist/BaiduUploader.exe
+          dist/BaiduUploader-CLI.exe
+        draft: false
+        prerelease: false
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
